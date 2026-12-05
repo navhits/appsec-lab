@@ -1,0 +1,24 @@
+rules:
+  - id: vulnlab-sqli-string-built-query
+    languages: [python]
+    severity: WARNING
+    message: >-
+      SQL built with concatenation, f-string, % or .format(). Even without a
+      visible request source this is injection-prone: bind parameters instead.
+    metadata:
+      cwe: "CWE-89: SQL Injection"
+      owasp: "A03:2021 - Injection"
+    pattern-either:
+      - pattern: query("..." + $X, ...)
+      - pattern: query(f"...", ...)
+      - pattern: query("...".format(...), ...)
+      - pattern: query("..." % $X, ...)
+      - pattern: one("..." + $X, ...)
+      - pattern: one(f"...", ...)
+      - pattern: one("...".format(...), ...)
+      - pattern: one("..." % $X, ...)
+      - pattern: $DB.prepare("..." + $X)
+      - pattern: $DB.prepare(f"...")
+      - pattern: $CUR.execute("..." + $X, ...)
+      - pattern: $CUR.execute(f"...", ...)
+

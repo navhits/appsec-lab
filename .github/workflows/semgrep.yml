@@ -1,0 +1,46 @@
+name: Semgrep (PR)
+
+# Runs on pull requests only. Never on push to main or on a schedule.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "semgrep-rules/**"
+      - ".github/workflows/semgrep.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: semgrep-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  semgrep:
+    name: Semgrep
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # full history so --baseline-commit can diff
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Semgrep
+        run: pip install --quiet "semgrep>=1.100,<2"
+
+      - name: Scan, failing only on findings introduced by this PR
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          SEMGREP_SEND_METRICS: "off"
+        run: |
+          semgrep scan \
+            --config semgrep-rules/ \
+            --baseline-commit "$BASE_SHA" \
+            --error \
+            --metrics=off \
+            src

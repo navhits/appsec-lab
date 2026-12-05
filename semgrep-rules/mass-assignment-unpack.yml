@@ -1,0 +1,21 @@
+rules:
+  - id: vulnlab-mass-assignment-unpack
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Whole request body is unpacked into a model/record. Pick writable
+      fields explicitly; never let clients set role, is_admin, etc.
+    metadata:
+      cwe: "CWE-915: Improperly Controlled Modification of Dynamically-Determined Object Attributes"
+      owasp: "A04:2021 - Insecure Design"
+    pattern-either:
+      - pattern: $M(**request.get_json(...))
+      - pattern: $M(**request.json)
+      - pattern: $M(**request.form.to_dict(...))
+      - pattern: $OBJ.update(request.get_json(...))
+      - pattern: $OBJ.update(request.json)
+      - pattern: $OBJ.update(request.form.to_dict(...))
+      - pattern: |
+          for $K, $V in request.get_json(...).items():
+              ...
+              setattr($OBJ, $K, $V)

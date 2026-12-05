@@ -1,0 +1,27 @@
+rules:
+  - id: vulnlab-xss-markup-or-template-string
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Request data reaches Markup() or render_template_string(), bypassing
+      autoescaping or enabling template injection.
+    metadata:
+      cwe: "CWE-79: Cross-site Scripting"
+      owasp: "A03:2021 - Injection"
+    mode: taint
+    pattern-sources:
+      - pattern-either:
+          - pattern: request.args.get(...)
+          - pattern: request.form.get(...)
+          - pattern: request.values.get(...)
+          - pattern: request.args[...]
+          - pattern: request.form[...]
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: Markup($X, ...)
+              - pattern: markupsafe.Markup($X, ...)
+              - pattern: render_template_string($X, ...)
+              - pattern: make_response($X, ...)
+          - focus-metavariable: $X
+

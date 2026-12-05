@@ -1,0 +1,27 @@
+rules:
+  - id: vulnlab-open-redirect
+    mode: taint
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Request data flows into redirect() without validation. Only allow
+      relative paths (starts with "/" and not "//") or an explicit host allowlist.
+    metadata:
+      cwe: "CWE-601: Open Redirect"
+      owasp: "A01:2021 - Broken Access Control"
+    pattern-sources:
+      - pattern-either:
+          - pattern: request.args.get(...)
+          - pattern: request.form.get(...)
+          - pattern: request.values.get(...)
+          - pattern: request.args[...]
+          - pattern: request.form[...]
+          - pattern: request.values[...]
+    pattern-sanitizers:
+      - pattern-either:
+          - pattern: is_safe_redirect(...)
+          - pattern: safe_next(...)
+          - pattern: url_for(...)
+    pattern-sinks:
+      - pattern: redirect(...)
+

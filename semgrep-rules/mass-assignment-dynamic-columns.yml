@@ -1,0 +1,25 @@
+rules:
+  - id: vulnlab-mass-assignment-dynamic-columns
+    languages: [python]
+    severity: ERROR
+    message: >-
+      INSERT/UPDATE column list is built from request-supplied keys. An
+      allowlist of *all* model fields still lets clients set privileged ones
+      (role). Allowlist only user-writable fields and set the rest server-side.
+    metadata:
+      cwe: "CWE-915: Improperly Controlled Modification of Dynamically-Determined Object Attributes"
+      owasp: "A04:2021 - Insecure Design"
+    patterns:
+      - pattern-either:
+          - pattern: |
+              $DATA = request.get_json(...) or request.form.to_dict(...)
+              ...
+              $FIELDS = {$K: $V for $K, $V in $DATA.items() if ...}
+          - pattern: |
+              $DATA = request.get_json(...)
+              ...
+              $FIELDS = {$K: $V for $K, $V in $DATA.items() if ...}
+          - pattern: |
+              $DATA = request.form.to_dict(...)
+              ...
+              $FIELDS = {$K: $V for $K, $V in $DATA.items() if ...}

@@ -1,0 +1,27 @@
+rules:
+  - id: vulnlab-idor-request-id-in-lookup
+    mode: taint
+    languages: [python]
+    severity: WARNING
+    message: >-
+      An object id from the request selects a record. Confirm the handler
+      checks ownership or role (compare with session user id) before returning
+      it. Heuristic: review manually.
+    metadata:
+      cwe: "CWE-639: Authorization Bypass Through User-Controlled Key"
+      owasp: "A01:2021 - Broken Access Control"
+    pattern-sources:
+      - pattern-either:
+          - pattern: request.args.get("id", ...)
+          - pattern: request.args.get("user_id", ...)
+          - pattern: request.args.get("uid", ...)
+          - pattern: request.view_args["id"]
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: one("...", ($ID, ...))
+              - pattern: query("...", ($ID, ...))
+              - pattern: one("...", [$ID, ...])
+              - pattern: query("...", [$ID, ...])
+          - focus-metavariable: $ID
+

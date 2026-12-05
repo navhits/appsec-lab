@@ -1,0 +1,29 @@
+rules:
+  - id: vulnlab-sqli-tainted-query
+    mode: taint
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Request data reaches a SQL string (query/one/prepare/execute). Use
+      placeholders and bind values: query("... WHERE x = ?", (value,)).
+    metadata:
+      cwe: "CWE-89: SQL Injection"
+      owasp: "A03:2021 - Injection"
+    pattern-sources:
+      - pattern-either:
+          - pattern: request.args.get(...)
+          - pattern: request.form.get(...)
+          - pattern: request.values.get(...)
+          - pattern: request.args[...]
+          - pattern: request.form[...]
+          - pattern: request.values[...]
+          - pattern: request.get_json(...)
+          - pattern: request.form.to_dict(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: query($SQL, ...)
+              - pattern: one($SQL, ...)
+              - pattern: $DB.prepare($SQL, ...)
+              - pattern: $CUR.execute($SQL, ...)
+          - focus-metavariable: $SQL

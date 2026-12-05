@@ -1,0 +1,13 @@
+rules:
+  - id: vulnlab-xss-jinja-safe-filter
+    languages: [generic]
+    severity: ERROR
+    paths:
+      include: ["*.html", "*.jinja", "*.j2"]
+    message: >-
+      `|safe` disables Jinja autoescaping. Never apply it to request-derived
+      data; remove it, or sanitize with an allowlist HTML sanitizer.
+    metadata:
+      cwe: "CWE-79: Cross-site Scripting"
+      owasp: "A03:2021 - Injection"
+    pattern-regex: '\{\{[^}]*\|\s*safe\b[^}]*\}\}'
