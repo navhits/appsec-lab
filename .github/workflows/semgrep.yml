@@ -3,12 +3,6 @@ name: Semgrep (PR)
 # Runs on pull requests only. Never on push to main or on a schedule.
 on:
   pull_request:
-    branches: [main]
-    paths:
-      - "src/**"
-      - "semgrep-rules/**"
-      - ".github/workflows/semgrep.yml"
-
 permissions:
   contents: read
   pull-requests: write # post the summary comment and inline review comments
