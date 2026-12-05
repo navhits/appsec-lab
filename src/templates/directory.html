@@ -6,8 +6,7 @@
 <form class="card" method="get">
   <div class="row"><input name="name" value="{{ q }}" placeholder="e.g. alice"><button style="margin:0;flex:0 0 120px">Search</button></div>
 </form>
-{% if error %}<div class="card err">SQL error: {{ error }}</div>{% endif %}
-{% if sql %}<pre>{{ sql }}</pre>{% endif %}
+{% if error %}<div class="card err">{{ error }}</div>{% endif %}
 {% if rows %}
 <div class="card"><table>
   <tr><th>ID</th><th>Name</th><th>Email</th><th>Role</th></tr>
