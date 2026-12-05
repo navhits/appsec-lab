@@ -39,6 +39,8 @@ Set `compatibility_date` in `wrangler.jsonc` to today's date first.
 
 One rule per file in `semgrep-rules/`. The workflow [.github/workflows/semgrep.yml](.github/workflows/semgrep.yml) runs on `pull_request` only and scans with `--baseline-commit <PR base>`, so only findings **introduced by the PR** fail the check. The deliberate flaws already on `main` don't.
 
+On findings it posts one **summary comment** (updated in place on each push) and a **review with inline comments** on the affected lines (script: `.github/scripts/semgrep-comment.js`). Findings on lines outside the diff appear only in the summary. PRs from forks get a read-only token, so they get the failing check but no comments.
+
 | Rule file | Catches |
 |---|---|
 | `sqli-tainted-query.yml` | Request data reaching `query` / `one` / `prepare` / `execute` |
