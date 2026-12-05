@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Directory{% endblock %}
+{% block body %}
+<h1>Staff directory</h1>
+<p class="sub">Search people by name.</p>
+<form class="card" method="get">
+  <div class="row"><input name="name" value="{{ q }}" placeholder="e.g. alice"><button style="margin:0;flex:0 0 120px">Search</button></div>
+</form>
+{% if error %}<div class="card err">SQL error: {{ error }}</div>{% endif %}
+{% if sql %}<pre>{{ sql }}</pre>{% endif %}
+{% if rows %}
+<div class="card"><table>
+  <tr><th>ID</th><th>Name</th><th>Email</th><th>Role</th></tr>
+  {% for r in rows %}<tr><td>{{ r.id }}</td><td>{{ r.name }}</td><td>{{ r.email }}</td><td>{{ r.role }}</td></tr>{% endfor %}
+</table></div>
+{% elif q and not error %}<p class="sub">No results.</p>{% endif %}
+{% endblock %}

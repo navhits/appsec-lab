@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Admin{% endblock %}
+{% block body %}
+{% if users is none %}
+<h1>403</h1><p class="sub">Admins only.</p>
+{% else %}
+<h1>Admin panel</h1><p class="sub">All users.</p>
+<div class="card"><table>
+  <tr><th>ID</th><th>Name</th><th>Email</th><th>Phone</th><th>Role</th></tr>
+  {% for u in users %}<tr><td>{{ u.id }}</td><td>{{ u.name }}</td><td>{{ u.email }}</td><td>{{ u.phone }}</td><td><span class="tag {{ u.role }}">{{ u.role }}</span></td></tr>{% endfor %}
+</table></div>
+{% endif %}
+{% endblock %}

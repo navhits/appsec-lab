@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Login{% endblock %}
+{% block body %}
+<h1>Log in</h1>
+<form class="card" method="post" action="/login">
+  <input type="hidden" name="next" value="{{ next }}">
+  {% if error %}<p class="err">{{ error }}</p>{% endif %}
+  <label>Email</label><input name="email" type="text" required autocomplete="off">
+  <label>Password</label><input name="password" type="password" required>
+  <button>Log in</button>
+</form>
+<p class="sub">External link example: <a href="/redirect?url=https://example.com">example.com</a></p>
+{% endblock %}
