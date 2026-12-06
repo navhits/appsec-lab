@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Profile{% endblock %}
+{% block body %}
+{% if u %}
+<h1>{{ u.name }} <span class="tag {{ u.role }}">{{ u.role }}</span></h1>
+<p class="sub">Profile #{{ u.id }}</p>
+<div class="card"><table>
+  <tr><th>Email</th><td>{{ u.email }}</td></tr>
+  <tr><th>Phone</th><td>{{ u.phone }}</td></tr>
+  <tr><th>Role</th><td>{{ u.role }}</td></tr>
+</table></div>
+{% else %}
+<h1>Not found</h1><p class="sub">No such profile.</p>
+{% endif %}
+{% endblock %}

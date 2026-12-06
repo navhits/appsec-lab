@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Search{% endblock %}
+{% block body %}
+<h1>Search</h1>
+<form class="card" method="get">
+  <div class="row"><input name="q" value="{{ q }}" placeholder="Search the site"><button style="margin:0;flex:0 0 120px">Search</button></div>
+</form>
+{% if q %}<p>Results for: {{ q }}</p><p class="sub">No matches found.</p>{% endif %}
+{% endblock %}

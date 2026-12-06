@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>VulnLab</h1>
+<p class="sub">A tiny Flask app with deliberate security flaws. See <code>TESTING.md</code> for the walkthrough.</p>
+<div class="grid">
+  <div class="card"><h3>SQL Injection</h3><p class="sub">Search the staff directory.</p><a href="/directory?name=alice">Open directory →</a></div>
+  <div class="card"><h3>Reflected XSS</h3><p class="sub">Site search echoes your query.</p><a href="/search?q=hello">Open search →</a></div>
+  <div class="card"><h3>IDOR</h3><p class="sub">Your own profile.</p><a href="/profile">Open profile →</a></div>
+  <div class="card"><h3>Open Redirect</h3><p class="sub">Login <code>next</code> and <code>/redirect</code>.</p><a href="/login?next=/profile">Open login →</a></div>
+  <div class="card"><h3>Mass Assignment</h3><p class="sub">Signup JSON goes straight to the model.</p><a href="/signup">Open signup →</a></div>
+</div>
+{% endblock %}

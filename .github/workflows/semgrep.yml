@@ -3,14 +3,9 @@ name: Semgrep (PR)
 # Runs on pull requests only. Never on push to main or on a schedule.
 on:
   pull_request:
-    branches: [main]
-    paths:
-      - "src/**"
-      - "semgrep-rules/**"
-      - ".github/workflows/semgrep.yml"
-
 permissions:
   contents: read
+  pull-requests: write # post the summary comment and inline review comments
 
 concurrency:
   group: semgrep-${{ github.event.pull_request.number }}
@@ -33,7 +28,7 @@ jobs:
       - name: Install Semgrep
         run: pip install --quiet "semgrep>=1.100,<2"
 
-      - name: Scan, failing only on findings introduced by this PR
+      - name: Scan (only findings introduced by this PR)
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           SEMGREP_SEND_METRICS: "off"
@@ -41,6 +36,19 @@ jobs:
           semgrep scan \
             --config semgrep-rules/ \
             --baseline-commit "$BASE_SHA" \
-            --error \
+            --json --output semgrep.json \
             --metrics=off \
             src
+
+      - name: Comment on the PR
+        id: comment
+        uses: actions/github-script@v7
+        with:
+          script: |
+            await require("./.github/scripts/semgrep-comment.js")({ github, context, core });
+
+      - name: Fail if the PR introduced findings
+        if: steps.comment.outputs.count != '0'
+        run: |
+          echo "Semgrep found ${{ steps.comment.outputs.count }} new issue(s). See the PR comments."
+          exit 1
