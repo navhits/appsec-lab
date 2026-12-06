@@ -1,4 +1,4 @@
-"""VulnLab - an INTENTIONALLY VULNERABLE Flask app for AppSec training.
+"""VulnLab - `app-fix` branch: the intentional flaws on main are fixed here.
 Never put real data in it. Never expose it without an access gate (see README).
 
 Storage is Cloudflare D1 (binding `DB`). Schema and seed users live in
@@ -9,9 +9,6 @@ from workers import wsgi
 
 app = Flask(__name__)
 app.secret_key = "dev-secret"  # weak on purpose
-
-# The "model": every field a User has. Used for mass assignment on signup.
-USER_FIELDS = ["name", "email", "phone", "role", "password"]
 
 
 def query(sql, params=()):
@@ -27,6 +24,24 @@ def query(sql, params=()):
 def one(sql, params=()):
     rows, _ = query(sql, params)
     return rows[0] if rows else None
+
+
+def safe_next(target, default="/"):
+    """Allow only same-site relative paths ("/x"), never "//host", "/\\host" or full URLs."""
+    if (
+        not target
+        or not target.startswith("/")
+        or target.startswith("//")
+        or "\\" in target
+        or "\r" in target
+        or "\n" in target
+    ):
+        return default
+    return target
+
+
+def session_user_id():
+    return (session.get("user") or {}).get("id")
 
 
 @app.context_processor
@@ -45,45 +60,39 @@ def signup():
     if request.method == "GET":
         return render_template("signup.html")
 
-    # VULN: mass assignment. The whole body is fed to the model.
-    data = request.get_json(silent=True) or request.form.to_dict()
-    data.setdefault("role", "member")  # form defaults to member...
-    # ...but any client-supplied role (e.g. "admin") is kept.
-    fields = {k: v for k, v in data.items() if k in USER_FIELDS}
-    cols = ", ".join(fields)
-    marks = ", ".join("?" for _ in fields)
+    # Only user-writable fields are read; `role` is always set server-side.
+    body = request.get_json(silent=True) or request.form.to_dict()
+    if not isinstance(body, dict):
+        return jsonify(error="invalid body"), 400
     try:
         _, meta = query(
-            f"INSERT INTO users ({cols}) VALUES ({marks})", list(fields.values())
+            "INSERT INTO users (name, email, phone, role, password) VALUES (?, ?, ?, ?, ?)",
+            (body.get("name"), body.get("email"), body.get("phone"), "member", body.get("password")),
         )
-    except Exception as e:
-        return jsonify(error=str(e)), 400
-    body = one("SELECT * FROM users WHERE id=?", (meta["last_row_id"],))
+    except Exception:
+        return jsonify(error="could not create account"), 400
+    created = one("SELECT id, name, email, phone, role FROM users WHERE id=?", (meta["last_row_id"],))
     if request.is_json:
-        return jsonify(message="created", user=body), 201
-    return render_template("signup.html", created=body)
+        return jsonify(message="created", user=created), 201
+    return render_template("signup.html", created=created)
 
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
-    nxt = request.values.get("next", "/profile")
+    nxt = safe_next(request.values.get("next"), "/profile")
     error = None
     if request.method == "POST":
-        # VULN: SQL injection via string concatenation (auth bypass).
-        sql = (
-            "SELECT * FROM users WHERE email='" + request.form.get("email", "")
-            + "' AND password='" + request.form.get("password", "") + "'"
-        )
         try:
-            u = one(sql)
-        except Exception as e:
+            u = one(
+                "SELECT * FROM users WHERE email=? AND password=?",
+                (request.form.get("email", ""), request.form.get("password", "")),
+            )
+        except Exception:
             u = None
-            error = "SQL error: " + str(e)  # verbose errors help the tester
         if u:
             session["user"] = {"id": u["id"], "name": u["name"], "role": u["role"]}
-            # VULN: open redirect, `next` is not validated.
             return redirect(nxt)
-        error = error or "Invalid email or password"
+        error = "Invalid email or password"
     return render_template("login.html", error=error, next=nxt)
 
 
@@ -95,15 +104,15 @@ def logout():
 
 @app.route("/redirect")
 def go():
-    # VULN: open redirect, used by "external link" style tracking URLs.
-    return redirect(request.args.get("url", "/"))
+    # Local paths only; external URLs fall back to "/".
+    return redirect(safe_next(request.args.get("url"), "/"))
 
 
-# ---------------------------------------------------------------- IDOR
+# ---------------------------------------------------------------- profile
 @app.route("/profile")
 def profile():
-    # VULN: IDOR. Id comes from the query, no ownership check.
-    uid = request.args.get("id") or (session.get("user") or {}).get("id")
+    # A user only ever sees their own profile; there is no id parameter.
+    uid = session_user_id()
     if not uid:
         return redirect("/login?next=/profile")
     u = one("SELECT * FROM users WHERE id=?", (uid,))
@@ -114,29 +123,32 @@ def profile():
 
 @app.route("/api/profile")
 def api_profile():
-    u = one("SELECT * FROM users WHERE id=?", (request.args.get("id"),))
+    uid = session_user_id()
+    if not uid:
+        return jsonify(error="login required"), 401
+    u = one("SELECT id, name, email, phone, role FROM users WHERE id=?", (uid,))
     return jsonify(u) if u else (jsonify(error="not found"), 404)
 
 
-# ---------------------------------------------------------------- SQLi
+# ---------------------------------------------------------------- directory
 @app.route("/directory")
 def directory():
     q = request.args.get("name", "")
-    rows, error, sql = [], None, None
+    rows, error = [], None
     if q:
-        # VULN: SQL injection via string concatenation.
-        sql = "SELECT id, name, email, role FROM users WHERE name LIKE '%" + q + "%'"
         try:
-            rows, _ = query(sql)
-        except Exception as e:
-            error = str(e)  # verbose errors help the tester
-    return render_template("directory.html", q=q, rows=rows, error=error, sql=sql)
+            rows, _ = query(
+                "SELECT id, name, email, role FROM users WHERE name LIKE ?", (f"%{q}%",)
+            )
+        except Exception:
+            error = "Search failed."
+    return render_template("directory.html", q=q, rows=rows, error=error)
 
 
-# ---------------------------------------------------------------- XSS
+# ---------------------------------------------------------------- search
 @app.route("/search")
 def search():
-    # VULN: reflected XSS, `q` is rendered with |safe in the template.
+    # `q` is autoescaped by Jinja in the template.
     return render_template("search.html", q=request.args.get("q", ""))
 
 
@@ -145,7 +157,7 @@ def search():
 def admin():
     if (session.get("user") or {}).get("role") != "admin":
         return render_template("admin.html", users=None), 403
-    users, _ = query("SELECT * FROM users")
+    users, _ = query("SELECT id, name, email, phone, role FROM users")
     return render_template("admin.html", users=users)
 
 
